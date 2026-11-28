@@ -5,10 +5,11 @@ from fastapi.responses import RedirectResponse
 from sqlmodel import Session, select
 
 from app.citation.budget import budget_remaining, spent_this_month
+from app.citation.factcheck import summarize_verdicts
 from app.citation.runner import run_citation_check
 from app.citation.scoring import compute_c9_score
 from app.database import get_session
-from app.models import CitationPrompt, CitationRun, Organization
+from app.models import CitationPrompt, CitationRun, Fact, FactCheck, Organization
 from app.templating import templates
 
 router = APIRouter(tags=["citations"])
@@ -85,6 +86,22 @@ def organization_citations(org_id: int, request: Request, session: Session = Dep
         for p in session.exec(select(CitationPrompt).where(CitationPrompt.id.in_(prompt_ids))).all():
             prompts_by_id[p.id] = p
 
+    checks_by_run: dict[int, list[FactCheck]] = {}
+    if runs:
+        run_ids = [r.id for r in runs]
+        for check in session.exec(select(FactCheck).where(FactCheck.citation_run_id.in_(run_ids))).all():
+            checks_by_run.setdefault(check.citation_run_id, []).append(check)
+    verdict_totals = summarize_verdicts([c.verdict for checks in checks_by_run.values() for c in checks])
+    fact_ids = {c.fact_id for checks in checks_by_run.values() for c in checks if c.fact_id is not None}
+    facts_by_id = {}
+    if fact_ids:
+        facts_by_id = {f.id: f for f in session.exec(select(Fact).where(Fact.id.in_(fact_ids))).all()}
+    has_facts = (
+        org.sector is not None
+        and session.exec(select(Fact).where(Fact.organization_id == org_id, Fact.topic == org.sector)).first()
+        is not None
+    )
+
     c9 = compute_c9_score(session, org_id)
     spent = spent_this_month(session, org_id)
     remaining = budget_remaining(spent, org.citation_budget_usd_per_month)
@@ -108,6 +125,10 @@ def organization_citations(org_id: int, request: Request, session: Session = Dep
             "spent_this_month": spent,
             "budget_remaining": remaining,
             "has_active_prompts": has_active_prompts,
+            "checks_by_run": checks_by_run,
+            "verdict_totals": verdict_totals,
+            "facts_by_id": facts_by_id,
+            "has_facts": has_facts,
         },
     )
 

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.auth import configure_auth
 from app.database import init_db
-from app.routers import citations, dashboard, organizations, scans
+from app.routers import citations, dashboard, facts, organizations, scans
 from app.scheduler import create_scheduler
 
 logger = logging.getLogger("geo_dashboard.main")
@@ -47,6 +47,7 @@ app.include_router(dashboard.router)
 app.include_router(organizations.router)
 app.include_router(scans.router)
 app.include_router(citations.router)
+app.include_router(facts.router)
 
 
 @app.get("/")

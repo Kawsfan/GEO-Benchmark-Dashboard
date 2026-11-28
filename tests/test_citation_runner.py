@@ -142,3 +142,54 @@ def test_provider_error_does_not_block_other_combinations(session, monkeypatch):
 
     assert summary.runs_created == 1
     assert len(summary.provider_errors) == 1
+
+
+def test_fact_check_runs_only_when_register_has_facts_for_topic(session, monkeypatch):
+    from datetime import date
+
+    from app.citation.factcheck import ClaimResult, FactCheckOutcome
+    from app.models import Fact, FactCheck
+
+    org = _make_org(session, sector="Zorgverzekering")
+    _make_prompts(session, "Zorgverzekering", 1)
+    monkeypatch.delenv("GEO_DASHBOARD_DISABLE_CITATION_TRACKING", raising=False)
+    monkeypatch.setattr(runner_module, "enabled_providers", lambda: ["claude"])
+    monkeypatch.setattr(
+        runner_module, "PROVIDERS", {"claude": lambda prompt: ProviderResponse(text="€ 385", cost_usd=0.1)}
+    )
+    monkeypatch.setattr(
+        runner_module,
+        "detect_mention",
+        lambda text, brand, domain: DetectionResult(cited=False, citation_type="not_mentioned"),
+    )
+    calls = []
+
+    def fake_check(text, facts):
+        calls.append([f.label for f in facts])
+        return FactCheckOutcome(
+            claims=[ClaimResult(claim="€ 385", fact_id=facts[0].id, verdict="correct", explanation="Klopt.")],
+            cost_usd=0.02,
+        )
+
+    monkeypatch.setattr(runner_module, "check_facts", fake_check)
+
+    # Zonder feiten: geen juistheidscheck.
+    run_citation_check(session, org)
+    assert calls == []
+
+    # Feit voor een ander onderwerp telt niet mee; feit voor dit onderwerp wel.
+    session.add(Fact(organization_id=org.id, topic="Huren", label="Andere", value="x",
+                     source_organization="Rijksoverheid", source_url="https://example.org"))
+    session.add(Fact(organization_id=org.id, topic="Zorgverzekering", label="Eigen risico", value="€ 385",
+                     valid_from=date(2026, 1, 1), source_organization="Rijksoverheid", source_url="https://example.org"))
+    session.commit()
+
+    summary = run_citation_check(session, org)
+
+    assert calls == [["Eigen risico"]]
+    assert summary.fact_checks_created == 1
+    assert summary.total_cost_usd == pytest.approx(0.12)
+    latest = session.exec(select(CitationRun).order_by(CitationRun.id.desc())).first()
+    assert latest.cost_usd == pytest.approx(0.12)  # telt mee voor de kostenlimiet
+    checks = session.exec(select(FactCheck)).all()
+    assert [(c.citation_run_id, c.verdict) for c in checks] == [(latest.id, "correct")]

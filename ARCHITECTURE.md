@@ -154,6 +154,33 @@ citation_runs            -- Fase 4, één rij per (prompt × provider)-combinati
   cost_usd                    float, nullable  -- t.b.v. kostenraming/limiet per organisatie
 ```
 
+```
+fact                     -- feitenregister, beheerd via /organizations/{id}/facts
+  id                  PK
+  organization_id      FK -> organizations.id
+  topic                 text   -- koppelt aan citation_prompts.sector
+  label, value          text
+  valid_from, valid_until   date, nullable  -- oude waarden blijven staan (herkennen "verouderd")
+  source_organization, source_url   text
+  legal_reference, canonical_url, notes   text, nullable
+  source_retrieved_on    date, nullable  -- wanneer overgenomen uit de bron
+  verified_on, verified_by   nullable    -- redactionele controle; vervalt bij wijziging van waarde/geldigheid
+
+factcheck                -- één bewering uit een AI-antwoord, getoetst aan het register
+  id                  PK
+  citation_run_id      FK -> citation_runs.id
+  fact_id               FK -> fact.id, nullable
+  claim                  text
+  verdict                 text  (correct | outdated | incorrect | not_in_register)
+  explanation              text, nullable
+  checked_at               datetime
+```
+
+`fact` en `factcheck` zijn nieuwe tabellen; bestaande tabellen zijn niet
+gewijzigd, zodat `create_all` ze op een bestaande database gewoon toevoegt.
+De kosten van de juistheidscheck worden opgeteld bij `citation_runs.cost_usd`
+en vallen daarmee onder de bestaande kostenlimiet.
+
 Indexen: `scans(organization_id, created_at)` voor trendlijnen,
 `scan_criterion_scores(scan_id)`, `citation_runs(organization_id, run_at)`.
 

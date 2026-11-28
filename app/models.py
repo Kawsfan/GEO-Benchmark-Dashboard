@@ -9,7 +9,7 @@ annotatie geïnterpreteerd wordt. Zonder de future-import evalueert
 SQLModel's metaclass de annotaties direct en werkt het gewoon.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from enum import Enum
 from typing import List
 
@@ -112,3 +112,50 @@ class CitationRun(SQLModel, table=True):
     sentiment: str | None = None
     raw_response: str | None = None
     cost_usd: float | None = None
+
+
+class Fact(SQLModel, table=True):
+    """Feitenregister — één officieel feit (bedrag, termijn, voorwaarde,
+    doorverwijzing) waartegen AI-antwoorden getoetst worden.
+
+    `topic` koppelt aan `CitationPrompt.sector`: bij een citatie-run worden
+    alleen de feiten met hetzelfde onderwerp als de prompt meegenomen.
+    Oude waarden blijven bewust staan (met `valid_until` in het verleden), zodat
+    de juistheidscheck een verouderd bedrag als "verouderd" kan herkennen in
+    plaats van als "fout".
+
+    `source_retrieved_on` = wanneer de waarde uit de bron is overgenomen;
+    `verified_on`/`verified_by` = wanneer en door wie de redactie het feit
+    heeft gecontroleerd. Een feit zonder `verified_by` is nog niet
+    redactioneel gecontroleerd en wordt zo getoond."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    organization_id: int = Field(foreign_key="organization.id", index=True)
+    topic: str
+    label: str
+    value: str
+    valid_from: date | None = None
+    valid_until: date | None = None
+    source_organization: str
+    source_url: str
+    legal_reference: str | None = None
+    canonical_url: str | None = None
+    source_retrieved_on: date | None = None
+    verified_on: date | None = None
+    verified_by: str | None = None
+    notes: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class FactCheck(SQLModel, table=True):
+    """Juistheidscheck — één concrete bewering uit een AI-antwoord
+    (CitationRun), vergeleken met het feitenregister."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    citation_run_id: int = Field(foreign_key="citationrun.id", index=True)
+    fact_id: int | None = Field(default=None, foreign_key="fact.id")
+    claim: str
+    verdict: str  # correct | outdated | incorrect | not_in_register
+    explanation: str | None = None
+    checked_at: datetime = Field(default_factory=utcnow)

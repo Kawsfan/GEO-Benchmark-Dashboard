@@ -39,6 +39,34 @@ datamodel en de fasering van de automatisering (Fase 1 t/m 4).
   van díe scan.
 - PDF-export per scan.
 
+### Feitenregister en juistheidscheck
+
+Voor organisaties waarvoor een fout AI-antwoord een risico is, zoals
+overheidsinformatie, meet het dashboard naast "word ik genoemd?" ook "klopt
+het antwoord?".
+
+- **Feitenregister** (`/organizations/{id}/facts`): de officiële feiten per
+  onderwerp, zoals bedragen, termijnen, voorwaarden en doorverwijzingen. Per
+  feit worden de geldigheid, de bron, de overnamedatum en de redactionele
+  controle vastgelegd. Wijzigt de waarde of de geldigheid, dan vervalt de
+  controle. Laat oude waarden staan met een einddatum: dan herkent de check een
+  verouderd bedrag als "verouderd" in plaats van als "fout".
+- **Juistheidscheck** (`app/citation/factcheck.py`): bij elke citatie-run
+  haalt één Claude-call de concrete beweringen uit het AI-antwoord en toetst ze
+  aan de feiten met hetzelfde onderwerp als de prompt. Het oordeel is juist,
+  verouderd, fout of niet in register. De check draait alleen als er feiten
+  voor het onderwerp zijn, en de kosten tellen mee voor de kostenlimiet van de
+  organisatie. Het model kies je met `GEO_DASHBOARD_FACTCHECK_MODEL` (default
+  `claude-haiku-4-5`).
+
+**Pilot rijksoverheid.nl, zorgverzekering:**
+`python scripts/seed_rijksoverheid_zorgverzekering.py` zet de organisatie
+Rijksoverheid klaar, met de 38 burgervragen uit de vraag-en-antwoordpagina's
+over zorgverzekering als promptset. Daarnaast vult het script een eerste
+feitenregister met 11 feiten, letterlijk overgenomen van die pagina's en met
+bron-URL. Die feiten zijn nog niet redactioneel gecontroleerd; dat doet de
+redactie in het dashboard.
+
 ### Claude-credentials (Fase 2, C7, Fase 4)
 
 De LLM-rubric (C3-C5), de C7-check en de Fase 4-citatiecheck hebben toegang

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{% if fact %}Feit bewerken{% else %}Feit toevoegen{% endif %} — {{ organization.name }}{% endblock %}
+{% block content %}
+  <h1 class="page-title">{% if fact %}Feit bewerken{% else %}Feit toevoegen{% endif %}</h1>
+  <p class="page-sub">
+    Neem waarden alleen over uit een officiële bron en vermeld die bron. Een gewijzigde waarde of geldigheid
+    moet daarna opnieuw door de redactie worden gecontroleerd.
+  </p>
+
+  <div class="card">
+    <form method="post" action="{% if fact %}/organizations/{{ organization.id }}/facts/{{ fact.id }}/edit{% else %}/organizations/{{ organization.id }}/facts/new{% endif %}">
+      <div class="field">
+        <label for="topic">Onderwerp</label>
+        <input type="text" id="topic" name="topic" value="{{ fact.topic if fact else (organization.sector or '') }}" required>
+        <p class="page-sub" style="margin:6px 0 0;">Moet gelijk zijn aan de sector van de promptset waartegen getoetst wordt.</p>
+      </div>
+      <div class="field">
+        <label for="label">Feit</label>
+        <input type="text" id="label" name="label" placeholder="bv. Verplicht eigen risico" value="{{ fact.label if fact else '' }}" required>
+      </div>
+      <div class="field">
+        <label for="value">Waarde</label>
+        <input type="text" id="value" name="value" placeholder="Zoals in de bron, met eenheid" value="{{ fact.value if fact else '' }}" required>
+      </div>
+      <div class="field">
+        <label for="valid_from">Geldig vanaf</label>
+        <input type="date" id="valid_from" name="valid_from" value="{{ fact.valid_from.isoformat() if fact and fact.valid_from else '' }}">
+      </div>
+      <div class="field">
+        <label for="valid_until">Geldig tot en met</label>
+        <input type="date" id="valid_until" name="valid_until" value="{{ fact.valid_until.isoformat() if fact and fact.valid_until else '' }}">
+      </div>
+      <div class="field">
+        <label for="source_organization">Bron (organisatie)</label>
+        <input type="text" id="source_organization" name="source_organization" placeholder="bv. Rijksoverheid, Dienst Toeslagen, CAK" value="{{ fact.source_organization if fact else '' }}" required>
+      </div>
+      <div class="field">
+        <label for="source_url">Bron (URL)</label>
+        <input type="url" id="source_url" name="source_url" value="{{ fact.source_url if fact else '' }}" required>
+      </div>
+      <div class="field">
+        <label for="source_retrieved_on">Overgenomen uit de bron op</label>
+        <input type="date" id="source_retrieved_on" name="source_retrieved_on" value="{{ fact.source_retrieved_on.isoformat() if fact and fact.source_retrieved_on else '' }}">
+      </div>
+      <div class="field">
+        <label for="legal_reference">Wet of regeling (optioneel)</label>
+        <input type="text" id="legal_reference" name="legal_reference" value="{{ fact.legal_reference if fact and fact.legal_reference else '' }}">
+      </div>
+      <div class="field">
+        <label for="canonical_url">Canonieke pagina (optioneel)</label>
+        <input type="url" id="canonical_url" name="canonical_url" value="{{ fact.canonical_url if fact and fact.canonical_url else '' }}">
+        <p class="page-sub" style="margin:6px 0 0;">De ene pagina waar dit feit hoort te staan en die AI zou moeten citeren.</p>
+      </div>
+      <div class="field">
+        <label for="notes">Toelichting (optioneel)</label>
+        <textarea id="notes" name="notes">{{ fact.notes if fact and fact.notes else '' }}</textarea>
+      </div>
+      <button class="btn" type="submit">Opslaan</button>
+      <a class="btn secondary" href="/organizations/{{ organization.id }}/facts">Annuleren</a>
+    </form>
+  </div>
+{% endblock %}

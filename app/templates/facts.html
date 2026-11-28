@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Feitenregister — {{ organization.name }}{% endblock %}
+{% block content %}
+  <h1 class="page-title">{{ organization.name }} — Feitenregister</h1>
+  <p class="page-sub"><a href="/organizations/{{ organization.id }}">← Terug naar organisatie</a></p>
+  <p class="page-sub">
+    De officiële feiten waartegen AI-antwoorden getoetst worden bij een citatiecheck. Alleen feiten met hetzelfde
+    onderwerp als de sector van deze organisatie ("{{ organization.sector or "geen sector ingesteld" }}") worden
+    meegenomen. Laat oude waarden staan met een einddatum: dan herkent de check een verouderd bedrag als
+    "verouderd" in plaats van als "fout".
+  </p>
+
+  <div style="margin-bottom:16px;">
+    <a class="btn" href="/organizations/{{ organization.id }}/facts/new">Feit toevoegen</a>
+  </div>
+
+  {% if by_topic %}
+    {% for topic, facts in by_topic.items() %}
+    <div class="card">
+      <h2 style="margin-top:0; font-size:18px;">{{ topic }}</h2>
+      <table class="data-table">
+        <thead>
+          <tr><th scope="col">Feit</th><th scope="col">Waarde</th><th scope="col">Geldig</th><th scope="col">Bron</th><th scope="col">Redactie</th><th scope="col"><span class="visually-hidden">Acties</span></th></tr>
+        </thead>
+        <tbody>
+          {% for f in facts %}
+          <tr>
+            <td>{{ f.label }}{% if f.notes %}<br><span class="page-sub">{{ f.notes }}</span>{% endif %}</td>
+            <td><strong>{{ f.value }}</strong></td>
+            <td>
+              {% if f.valid_from or f.valid_until %}
+                {{ f.valid_from.strftime("%d-%m-%Y") if f.valid_from else "—" }} t/m {{ f.valid_until.strftime("%d-%m-%Y") if f.valid_until else "—" }}
+              {% else %}Doorlopend{% endif %}
+              {% if f.valid_until and f.valid_until < today %}<br><span class="pill weak">Verlopen</span>
+              {% elif f.valid_from and f.valid_from > today %}<br><span class="pill ok">Toekomstig</span>{% endif %}
+            </td>
+            <td>
+              <a href="{{ f.source_url }}" rel="noopener">{{ f.source_organization }}</a>
+              {% if f.legal_reference %}<br><span class="page-sub">{{ f.legal_reference }}</span>{% endif %}
+              {% if f.source_retrieved_on %}<br><span class="page-sub">Overgenomen op {{ f.source_retrieved_on.strftime("%d-%m-%Y") }}</span>{% endif %}
+            </td>
+            <td>
+              {% if f.verified_by %}
+                <span class="pill strong">Gecontroleerd</span><br><span class="page-sub">{{ f.verified_by }}, {{ f.verified_on.strftime("%d-%m-%Y") if f.verified_on else "" }}</span>
+              {% else %}
+                <span class="pill invisible">Nog niet gecontroleerd</span>
+                <form method="post" action="/organizations/{{ organization.id }}/facts/{{ f.id }}/verify" style="margin-top:6px;">
+                  <label for="verified_by_{{ f.id }}" class="visually-hidden">Gecontroleerd door</label>
+                  <input type="text" id="verified_by_{{ f.id }}" name="verified_by" placeholder="Naam redacteur" required style="width:130px;">
+                  <button class="btn small secondary" type="submit">Markeer gecontroleerd</button>
+                </form>
+              {% endif %}
+            </td>
+            <td>
+              <a class="btn small secondary" href="/organizations/{{ organization.id }}/facts/{{ f.id }}/edit">Bewerken</a>
+              <form class="inline" method="post" action="/organizations/{{ organization.id }}/facts/{{ f.id }}/delete" onsubmit="return confirm('Feit verwijderen?');">
+                <button class="btn small danger" type="submit">Verwijderen</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="card"><div class="empty-state">Nog geen feiten in het register.</div></div>
+  {% endif %}
+{% endblock %}

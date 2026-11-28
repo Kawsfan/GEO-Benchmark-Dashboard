@@ -27,6 +27,31 @@
   </div>
 
   <div class="card">
+    <h3 style="margin-top:0;">Juistheid van AI-antwoorden</h3>
+    {% if has_facts %}
+      {% if checks_by_run %}
+      <p>
+        Beweringen in de getoonde runs, getoetst aan het <a href="/organizations/{{ organization.id }}/facts">feitenregister</a>:
+      </p>
+      <ul>
+        <li><span class="pill invisible">Fout</span> {{ verdict_totals.incorrect }}</li>
+        <li><span class="pill weak">Verouderd</span> {{ verdict_totals.outdated }}</li>
+        <li><span class="pill strong">Juist</span> {{ verdict_totals.correct }}</li>
+        <li><span class="pill ok">Niet in register</span> {{ verdict_totals.not_in_register }}</li>
+      </ul>
+      <p class="page-sub">"Niet in register" is geen oordeel over de juistheid: het register zegt er (nog) niets over.</p>
+      {% else %}
+      <p class="page-sub">Nog geen getoetste antwoorden. Draai een citatiecheck.</p>
+      {% endif %}
+    {% else %}
+      <p class="page-sub">
+        Geen feiten in het register voor "{{ organization.sector or '(geen sector ingesteld)' }}", dus AI-antwoorden worden
+        niet op juistheid getoetst. Voeg feiten toe via het <a href="/organizations/{{ organization.id }}/facts">feitenregister</a>.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card">
     <h3 style="margin-top:0;">Kostenbewaking (deze kalendermaand)</h3>
     <p>
       Besteed: <strong>${{ "%.4f"|format(spent_this_month) }}</strong>
@@ -46,7 +71,7 @@
     <h3 style="margin-top:0;">Recente citatie-runs</h3>
     {% if runs %}
     <table class="data-table">
-      <thead><tr><th>Datum</th><th>Provider</th><th>Prompt</th><th>Resultaat</th><th>Sentiment</th><th>Kosten</th></tr></thead>
+      <thead><tr><th>Datum</th><th>Provider</th><th>Prompt</th><th>Resultaat</th><th>Juistheid</th><th>Sentiment</th><th>Kosten</th></tr></thead>
       <tbody>
         {% for run in runs %}
         <tr>
@@ -57,6 +82,29 @@
             {% if run.citation_type == "cited_with_link" %}<span class="pill leader">Geciteerd met link</span>
             {% elif run.citation_type == "mentioned" %}<span class="pill ok">Genoemd</span>
             {% else %}<span class="pill invisible">Niet genoemd</span>{% endif %}
+          </td>
+          <td>
+            {% set checks = checks_by_run.get(run.id, []) %}
+            {% if checks %}
+              {% set n_incorrect = checks|selectattr("verdict", "equalto", "incorrect")|list|length %}
+              {% set n_outdated = checks|selectattr("verdict", "equalto", "outdated")|list|length %}
+              {% if n_incorrect %}<span class="pill invisible">{{ n_incorrect }} fout</span>{% endif %}
+              {% if n_outdated %}<span class="pill weak">{{ n_outdated }} verouderd</span>{% endif %}
+              {% if not n_incorrect and not n_outdated %}<span class="pill strong">Geen fouten</span>{% endif %}
+              <details>
+                <summary>{{ checks|length }} bewering{{ "en" if checks|length != 1 }}</summary>
+                <ul class="factcheck-list">
+                  {% for c in checks %}
+                  <li>
+                    <strong>{{ {"correct": "Juist", "outdated": "Verouderd", "incorrect": "Fout", "not_in_register": "Niet in register"}[c.verdict] }}:</strong>
+                    "{{ c.claim }}"
+                    {% if c.fact_id in facts_by_id %} — register: {{ facts_by_id[c.fact_id].label }}: {{ facts_by_id[c.fact_id].value }}{% endif %}
+                    {% if c.explanation %}<br><span class="page-sub">{{ c.explanation }}</span>{% endif %}
+                  </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% else %}—{% endif %}
           </td>
           <td>{{ run.sentiment or "—" }}</td>
           <td>${{ "%.4f"|format(run.cost_usd or 0) }}</td>
